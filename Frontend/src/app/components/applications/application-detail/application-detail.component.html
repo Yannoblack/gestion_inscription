@@ -1,0 +1,140 @@
+<div class="container">
+  <div class="page-header">
+    <div>
+      <a routerLink="/applications" class="btn btn-secondary">← Retour</a>
+      <h1 *ngIf="application">Candidature #{{ application.id }}</h1>
+    </div>
+    <span *ngIf="application" [class]="'badge badge-large ' + getStatusClass(application.status)">
+      {{ getStatusLabel(application.status) }}
+    </span>
+  </div>
+
+  <div *ngIf="error" class="alert alert-error">
+    {{ error }}
+  </div>
+
+  <div *ngIf="success" class="alert alert-success">
+    {{ success }}
+  </div>
+
+  <div *ngIf="loading" class="loading">
+    <div class="spinner"></div>
+  </div>
+
+  <div *ngIf="!loading && application">
+    <div class="card">
+      <h2>Informations de la candidature</h2>
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="label">ID Candidat:</span>
+          <span>{{ application.candidateId }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Statut:</span>
+          <span [class]="'badge ' + getStatusClass(application.status)">
+            {{ getStatusLabel(application.status) }}
+          </span>
+        </div>
+        <div class="info-item">
+          <span class="label">Créée le:</span>
+          <span>{{ application.createdAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+        </div>
+        <div class="info-item" *ngIf="application.submittedAt">
+          <span class="label">Soumise le:</span>
+          <span>{{ application.submittedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+        </div>
+        <div class="info-item" *ngIf="application.stepCompleted">
+          <span class="label">Étapes complétées:</span>
+          <span>{{ application.stepCompleted }}/5</span>
+        </div>
+        <div class="info-item" *ngIf="application.priority">
+          <span class="label">Priorité:</span>
+          <span>{{ application.priority }}</span>
+        </div>
+      </div>
+
+      <div class="actions" *ngIf="application.status === 'DRAFT'">
+        <button class="btn btn-primary" (click)="submitApplication()">
+          Soumettre la candidature
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Documents</h2>
+
+      <div class="upload-section">
+        <h3>Téléverser un document</h3>
+        <div class="form-group">
+          <label for="documentType">Type de document</label>
+          <select
+            id="documentType"
+            class="form-control"
+            [(ngModel)]="selectedDocumentType"
+          >
+            <option *ngFor="let type of documentTypes" [value]="type">
+              {{ getDocumentTypeLabel(type) }}
+            </option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="file">Fichier</label>
+          <input
+            type="file"
+            id="file"
+            class="form-control"
+            (change)="onFileSelected($event)"
+            accept="image/*,.pdf"
+          />
+        </div>
+
+        <button
+          class="btn btn-primary"
+          (click)="uploadDocument()"
+          [disabled]="!selectedFile || uploading"
+        >
+          <span *ngIf="!uploading">Téléverser</span>
+          <span *ngIf="uploading">Téléversement en cours...</span>
+        </button>
+      </div>
+
+      <div class="documents-list" *ngIf="documents.length > 0">
+        <h3>Documents téléversés</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>Nom du fichier</th>
+              <th>Taille</th>
+              <th>Statut</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let doc of documents">
+              <td>{{ getDocumentTypeLabel(doc.type) }}</td>
+              <td>{{ doc.fileName }}</td>
+              <td>{{ (doc.fileSize / 1024).toFixed(2) }} KB</td>
+              <td>
+                <span [class]="doc.verified ? 'badge badge-success' : 'badge badge-warning'">
+                  {{ doc.verified ? 'Vérifié' : 'En attente' }}
+                </span>
+              </td>
+              <td>
+                <button class="btn btn-danger btn-sm" (click)="deleteDocument(doc.id)">
+                  Supprimer
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div *ngIf="documents.length === 0" class="text-center">
+        <p>Aucun document téléversé</p>
+      </div>
+    </div>
+  </div>
+</div>
+

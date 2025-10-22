@@ -1,0 +1,32 @@
+<nav class="navbar">
+  <div class="nav-container">
+    <div class="nav-brand">
+      <a routerLink="/dashboard">📚 Gestion d'Inscription</a>
+    </div>
+
+    <div class="nav-menu" *ngIf="currentUser$ | async as currentUser">
+      <a routerLink="/dashboard" routerLinkActive="active">Tableau de bord</a>
+      <a routerLink="/applications" routerLinkActive="active">Candidatures</a>
+      <a routerLink="/notifications" routerLinkActive="active">Notifications</a>
+      <a routerLink="/help/application-guide" routerLinkActive="active">📚 Guide</a>
+      
+      <div class="nav-user">
+        <div class="user-dropdown">
+          <button class="user-btn">
+            {{ currentUser.firstName }} {{ currentUser.lastName }}
+            <span class="dropdown-arrow">▼</span>
+          </button>
+          <div class="dropdown-content">
+            <a routerLink="/auth/profile">
+              <span>👤</span> Mon profil
+            </a>
+            <a (click)="logout()" style="cursor: pointer;">
+              <span>🚪</span> Déconnexion
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>
+

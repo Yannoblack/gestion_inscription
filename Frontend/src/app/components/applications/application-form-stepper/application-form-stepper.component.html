@@ -1,0 +1,476 @@
+<div class="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-8">
+  <div class="container">
+    <!-- Header -->
+    <div class="text-center mb-8">
+      <h1 class="text-4xl font-bold text-gray-900 mb-2">Formulaire d'Inscription</h1>
+      <p class="text-gray-600">Complétez les 5 étapes pour soumettre votre candidature</p>
+    </div>
+
+    <!-- Progress Bar -->
+    <div class="max-w-4xl mx-auto mb-8">
+      <div class="bg-gray-200 rounded-full h-3 overflow-hidden">
+        <div 
+          class="bg-gradient-to-r from-blue-500 to-indigo-600 h-full transition-all duration-500 ease-out"
+          [style.width.%]="getProgressPercentage()"
+        ></div>
+      </div>
+      <div class="text-center mt-2 text-sm font-medium text-gray-700">
+        {{ getProgressPercentage() }}% complété
+      </div>
+    </div>
+
+    <!-- Stepper -->
+    <div class="max-w-5xl mx-auto mb-10">
+      <div class="stepper">
+        <div *ngFor="let step of [1, 2, 3, 4, 5]" class="step" (click)="goToStep(step)">
+          <div class="flex flex-col items-center cursor-pointer relative">
+            <!-- Step Circle -->
+            <div 
+              class="step-number"
+              [class.active]="getStepStatus(step) === 'active'"
+              [class.completed]="getStepStatus(step) === 'completed'"
+              [class.inactive]="getStepStatus(step) === 'inactive'"
+            >
+              <span *ngIf="getStepStatus(step) !== 'completed'">{{ step }}</span>
+              <svg *ngIf="getStepStatus(step) === 'completed'" class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+              </svg>
+            </div>
+
+            <!-- Step Label -->
+            <div class="step-label"
+                 [class.text-primary-600]="getStepStatus(step) === 'active'"
+                 [class.text-green-600]="getStepStatus(step) === 'completed'"
+                 [class.text-gray-500]="getStepStatus(step) === 'inactive'">
+              <span *ngIf="step === 1">Informations<br>Personnelles</span>
+              <span *ngIf="step === 2">Documents<br>Officiels</span>
+              <span *ngIf="step === 3">Parcours<br>Académique</span>
+              <span *ngIf="step === 4">Coordonnées</span>
+              <span *ngIf="step === 5">Révision</span>
+            </div>
+
+            <!-- Connection Line -->
+            <div *ngIf="step < 5" 
+                 class="step-line"
+                 [class.completed]="getStepStatus(step) === 'completed'">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Error Message -->
+    <div *ngIf="error" class="max-w-4xl mx-auto mb-6">
+      <div class="alert alert-error flex items-center">
+        <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+          <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
+        </svg>
+        {{ error }}
+      </div>
+    </div>
+
+    <!-- Form Card -->
+    <div class="max-w-4xl mx-auto">
+      <div class="card">
+        
+        <!-- STEP 1: Informations Personnelles -->
+        <div *ngIf="currentStep === 1" class="animate-fadeIn">
+          <h2 class="text-2xl font-bold mb-6 text-gray-800">📋 Informations Personnelles</h2>
+          
+          <form [formGroup]="step1Form" class="space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <!-- Nom -->
+              <div class="form-group">
+                <label>Nom <span class="text-red-500">*</span></label>
+                <input type="text" formControlName="lastName" class="form-control" placeholder="DUPONT">
+                <div *ngIf="step1Form.get('lastName')?.invalid && step1Form.get('lastName')?.touched" 
+                     class="text-red-500 text-sm mt-1">
+                  Le nom est requis (lettres uniquement)
+                </div>
+              </div>
+
+              <!-- Genre -->
+              <div class="form-group">
+                <label>Sexe <span class="text-red-500">*</span></label>
+                <div class="flex space-x-4 mt-2">
+                  <label class="flex items-center cursor-pointer">
+                    <input type="radio" formControlName="gender" value="M" class="mr-2">
+                    <span>Masculin</span>
+                  </label>
+                  <label class="flex items-center cursor-pointer">
+                    <input type="radio" formControlName="gender" value="F" class="mr-2">
+                    <span>Féminin</span>
+                  </label>
+                  <label class="flex items-center cursor-pointer">
+                    <input type="radio" formControlName="gender" value="NB" class="mr-2">
+                    <span>Non-binaire</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Prénoms (Dynamic) -->
+            <div class="form-group">
+              <label>Prénom(s) <span class="text-red-500">*</span></label>
+              <div formArrayName="firstNames" class="space-y-3">
+                <div *ngFor="let firstName of firstNamesArray.controls; let i = index" class="flex gap-2">
+                  <input type="text" [formControlName]="i" class="form-control" placeholder="Jean">
+                  <button *ngIf="firstNamesArray.length > 1" type="button" (click)="removeFirstName(i)"
+                          class="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600">
+                    ✕
+                  </button>
+                </div>
+              </div>
+              <button *ngIf="firstNamesArray.length < 5" type="button" (click)="addFirstName()"
+                      class="mt-2 text-primary-600 hover:text-primary-700 text-sm font-medium">
+                + Ajouter un prénom
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <!-- Date de naissance -->
+              <div class="form-group">
+                <label>Date de naissance <span class="text-red-500">*</span></label>
+                <input type="date" formControlName="birthDate" class="form-control">
+                <div *ngIf="step1Form.get('birthDate')?.errors?.['minimumAge']" 
+                     class="text-red-500 text-sm mt-1">
+                  Vous devez avoir au moins 16 ans
+                </div>
+              </div>
+
+              <!-- Nationalité -->
+              <div class="form-group">
+                <label>Nationalité <span class="text-red-500">*</span></label>
+                <select formControlName="nationality" class="form-control">
+                  <option value="">Sélectionnez...</option>
+                  <option *ngFor="let nat of nationalities" [value]="nat">{{ nat }}</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <!-- Type de pièce d'identité -->
+              <div class="form-group">
+                <label>Type de pièce d'identité <span class="text-red-500">*</span></label>
+                <select formControlName="idType" class="form-control">
+                  <option value="">Sélectionnez...</option>
+                  <option *ngFor="let type of idTypes" [value]="type.value">{{ type.label }}</option>
+                </select>
+              </div>
+
+              <!-- Numéro de pièce -->
+              <div class="form-group">
+                <label>Numéro de pièce <span class="text-red-500">*</span></label>
+                <input type="text" formControlName="idNumber" class="form-control" placeholder="123456789">
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- STEP 2: Documents Officiels -->
+        <div *ngIf="currentStep === 2" class="animate-fadeIn">
+          <h2 class="text-2xl font-bold mb-6 text-gray-800">📄 Documents Officiels</h2>
+          
+          <form [formGroup]="step2Form" class="space-y-6">
+            <div class="alert alert-info">
+              <strong>💡 Formats acceptés:</strong> PDF, JPG, PNG (max 5 Mo par fichier)
+            </div>
+
+            <!-- Baccalauréat -->
+            <div class="form-group">
+              <label>Diplôme du Baccalauréat <span class="text-red-500">*</span></label>
+              <input type="file" (change)="onFileSelect($event, 'baccalaureateFile')" 
+                     accept=".pdf,.jpg,.jpeg,.png" class="form-control">
+              <div *ngIf="documentPreviews['baccalaureateFile']" class="mt-3">
+                <img [src]="documentPreviews['baccalaureateFile']" class="max-w-xs rounded-lg shadow-md">
+              </div>
+            </div>
+
+            <!-- CNI Recto -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div class="form-group">
+                <label>CNI Recto <span class="text-red-500">*</span></label>
+                <input type="file" (change)="onFileSelect($event, 'idCardFront')" 
+                       accept=".jpg,.jpeg,.png" class="form-control">
+                <div *ngIf="documentPreviews['idCardFront']" class="mt-3">
+                  <img [src]="documentPreviews['idCardFront']" class="w-full rounded-lg shadow-md">
+                </div>
+              </div>
+
+              <!-- CNI Verso -->
+              <div class="form-group">
+                <label>CNI Verso <span class="text-red-500">*</span></label>
+                <input type="file" (change)="onFileSelect($event, 'idCardBack')" 
+                       accept=".jpg,.jpeg,.png" class="form-control">
+                <div *ngIf="documentPreviews['idCardBack']" class="mt-3">
+                  <img [src]="documentPreviews['idCardBack']" class="w-full rounded-lg shadow-md">
+                </div>
+              </div>
+            </div>
+
+            <!-- Acte de naissance -->
+            <div class="form-group">
+              <label>Acte de naissance <span class="text-red-500">*</span></label>
+              <input type="file" (change)="onFileSelect($event, 'birthCertificate')" 
+                     accept=".pdf" class="form-control">
+            </div>
+
+            <!-- Photo d'identité -->
+            <div class="form-group">
+              <label>Photo d'identité (3.5x4.5cm) <span class="text-red-500">*</span></label>
+              <input type="file" (change)="onFileSelect($event, 'photo')" 
+                     accept=".jpg,.jpeg,.png" class="form-control">
+              <div *ngIf="documentPreviews['photo']" class="mt-3">
+                <img [src]="documentPreviews['photo']" class="w-32 rounded-lg shadow-md">
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- STEP 3: Parcours Académique -->
+        <div *ngIf="currentStep === 3" class="animate-fadeIn">
+          <h2 class="text-2xl font-bold mb-6 text-gray-800">🎓 Parcours Académique</h2>
+          
+          <form [formGroup]="step3Form" class="space-y-6">
+            <div class="form-group">
+              <label>Dernier établissement fréquenté <span class="text-red-500">*</span></label>
+              <input type="text" formControlName="lastInstitution" class="form-control" 
+                     placeholder="Lycée Victor Hugo">
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div class="form-group">
+                <label>Spécialisation <span class="text-red-500">*</span></label>
+                <select formControlName="specialization" class="form-control">
+                  <option value="">Sélectionnez...</option>
+                  <option value="Sciences">Sciences</option>
+                  <option value="Lettres">Lettres</option>
+                  <option value="Économie">Économie</option>
+                  <option value="Technique">Technique</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label>Niveau d'études <span class="text-red-500">*</span></label>
+                <select formControlName="level" class="form-control">
+                  <option value="">Sélectionnez...</option>
+                  <option value="BAC">Baccalauréat</option>
+                  <option value="BAC+1">BAC+1</option>
+                  <option value="BAC+2">BAC+2</option>
+                  <option value="BAC+3">BAC+3</option>
+                  <option value="BAC+4">BAC+4</option>
+                  <option value="BAC+5">BAC+5</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div class="form-group">
+                <label>Période de formation (Début) <span class="text-red-500">*</span></label>
+                <input type="date" formControlName="studyPeriodStart" class="form-control">
+              </div>
+
+              <div class="form-group">
+                <label>Période de formation (Fin) <span class="text-red-500">*</span></label>
+                <input type="date" formControlName="studyPeriodEnd" class="form-control">
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- STEP 4: Coordonnées -->
+        <div *ngIf="currentStep === 4" class="animate-fadeIn">
+          <h2 class="text-2xl font-bold mb-6 text-gray-800">📧 Coordonnées</h2>
+          
+          <form [formGroup]="step4Form" class="space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div class="form-group">
+                <label>Email <span class="text-red-500">*</span></label>
+                <input type="email" formControlName="email" class="form-control" 
+                       placeholder="email@example.com">
+              </div>
+
+              <div class="form-group">
+                <label>Confirmer l'email <span class="text-red-500">*</span></label>
+                <input type="email" formControlName="emailConfirm" class="form-control" 
+                       placeholder="email@example.com">
+                <div *ngIf="step4Form.get('emailConfirm')?.value !== step4Form.get('email')?.value && step4Form.get('emailConfirm')?.touched"
+                     class="text-red-500 text-sm mt-1">
+                  Les emails ne correspondent pas
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Téléphone <span class="text-red-500">*</span></label>
+              <input type="tel" formControlName="phone" class="form-control" 
+                     placeholder="+33612345678">
+            </div>
+
+            <!-- Adresse -->
+            <div formGroupName="address" class="space-y-4">
+              <h3 class="text-lg font-semibold text-gray-700">🏠 Adresse</h3>
+              
+              <div class="form-group">
+                <label>Rue <span class="text-red-500">*</span></label>
+                <input type="text" formControlName="street" class="form-control" 
+                       placeholder="123 Rue de la Paix">
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="form-group">
+                  <label>Ville <span class="text-red-500">*</span></label>
+                  <input type="text" formControlName="city" class="form-control" placeholder="Paris">
+                </div>
+
+                <div class="form-group">
+                  <label>Code postal <span class="text-red-500">*</span></label>
+                  <input type="text" formControlName="postalCode" class="form-control" placeholder="75001">
+                </div>
+
+                <div class="form-group">
+                  <label>Pays <span class="text-red-500">*</span></label>
+                  <input type="text" formControlName="country" class="form-control" placeholder="France">
+                </div>
+              </div>
+            </div>
+
+            <!-- Contact d'urgence -->
+            <div formGroupName="emergencyContact" class="space-y-4 mt-6">
+              <h3 class="text-lg font-semibold text-gray-700">🚨 Personne à contacter en cas d'urgence</h3>
+              
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="form-group">
+                  <label>Nom complet <span class="text-red-500">*</span></label>
+                  <input type="text" formControlName="name" class="form-control" 
+                         placeholder="Marie Dupont">
+                </div>
+
+                <div class="form-group">
+                  <label>Lien de parenté <span class="text-red-500">*</span></label>
+                  <select formControlName="relationship" class="form-control">
+                    <option value="">Sélectionnez...</option>
+                    <option value="Père">Père</option>
+                    <option value="Mère">Mère</option>
+                    <option value="Frère">Frère</option>
+                    <option value="Sœur">Sœur</option>
+                    <option value="Conjoint(e)">Conjoint(e)</option>
+                    <option value="Ami(e)">Ami(e)</option>
+                    <option value="Autre">Autre</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Téléphone <span class="text-red-500">*</span></label>
+                <input type="tel" formControlName="phone" class="form-control" 
+                       placeholder="+33612345678">
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- STEP 5: Révision et Confirmation -->
+        <div *ngIf="currentStep === 5" class="animate-fadeIn">
+          <h2 class="text-2xl font-bold mb-6 text-gray-800">✅ Révision et Confirmation</h2>
+          
+          <div class="space-y-6">
+            <!-- Summary -->
+            <div class="bg-gray-50 rounded-lg p-6">
+              <h3 class="font-semibold text-lg mb-4">Résumé de votre candidature</h3>
+              
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                <div>
+                  <strong>Nom:</strong> {{ step1Form.get('lastName')?.value }}
+                </div>
+                <div>
+                  <strong>Email:</strong> {{ step4Form.get('email')?.value }}
+                </div>
+                <div>
+                  <strong>Nationalité:</strong> {{ step1Form.get('nationality')?.value }}
+                </div>
+                <div>
+                  <strong>Téléphone:</strong> {{ step4Form.get('phone')?.value }}
+                </div>
+              </div>
+            </div>
+
+            <!-- Terms -->
+            <form [formGroup]="step5Form" class="space-y-4">
+              <div class="flex items-start">
+                <input type="checkbox" formControlName="termsAccepted" 
+                       class="mt-1 mr-3 w-5 h-5 text-primary-600 rounded">
+                <label class="text-sm text-gray-700">
+                  J'accepte les <a href="#" class="text-primary-600 hover:underline">conditions générales d'utilisation</a> 
+                  et je certifie l'exactitude des informations fournies. <span class="text-red-500">*</span>
+                </label>
+              </div>
+
+              <div class="flex items-start">
+                <input type="checkbox" formControlName="dataProcessingAccepted" 
+                       class="mt-1 mr-3 w-5 h-5 text-primary-600 rounded">
+                <label class="text-sm text-gray-700">
+                  J'autorise le traitement de mes données personnelles conformément au RGPD. 
+                  <span class="text-red-500">*</span>
+                </label>
+              </div>
+            </form>
+
+            <div class="alert alert-warning">
+              <strong>⚠️ Attention:</strong> Une fois soumise, votre candidature ne pourra plus être modifiée. 
+              Assurez-vous que toutes les informations sont correctes.
+            </div>
+          </div>
+        </div>
+
+        <!-- Navigation Buttons -->
+        <div class="flex justify-between items-center mt-10 pt-6 border-t border-gray-200">
+          <button 
+            *ngIf="currentStep > 1" 
+            (click)="previousStep()" 
+            class="btn btn-secondary flex items-center"
+            [disabled]="loading"
+          >
+            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+            </svg>
+            Précédent
+          </button>
+
+          <div *ngIf="currentStep === 1" class="w-full"></div>
+
+          <button 
+            *ngIf="currentStep < totalSteps" 
+            (click)="nextStep()" 
+            class="btn btn-primary flex items-center ml-auto"
+            [disabled]="loading"
+          >
+            Suivant
+            <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+            </svg>
+          </button>
+
+          <button 
+            *ngIf="currentStep === totalSteps" 
+            (click)="onSubmit()" 
+            class="btn btn-success flex items-center ml-auto"
+            [disabled]="loading || step5Form.invalid"
+          >
+            <svg *ngIf="!loading" class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+            </svg>
+            <span *ngIf="!loading">Soumettre la candidature</span>
+            <span *ngIf="loading">Soumission en cours...</span>
+          </button>
+        </div>
+
+        <!-- Auto-save indicator -->
+        <div class="text-center mt-4 text-xs text-gray-500">
+          💾 Sauvegarde automatique activée
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+

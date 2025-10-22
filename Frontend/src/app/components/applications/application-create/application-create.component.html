@@ -1,0 +1,36 @@
+<div class="container">
+  <div class="page-header">
+    <h1>Nouvelle Candidature</h1>
+  </div>
+
+  <div class="card">
+    <div *ngIf="error" class="alert alert-error">
+      {{ error }}
+    </div>
+
+    <div class="info-box">
+      <h3>Créer une nouvelle candidature</h3>
+      <p>
+        En créant une nouvelle candidature, vous pourrez téléverser vos documents 
+        et suivre l'évolution de votre dossier d'inscription.
+      </p>
+      <p>
+        Une fois créée, vous pourrez ajouter les documents nécessaires avant de 
+        soumettre votre candidature pour validation.
+      </p>
+    </div>
+
+    <div class="actions">
+      <button 
+        class="btn btn-primary" 
+        (click)="onSubmit()"
+        [disabled]="loading"
+      >
+        <span *ngIf="!loading">Créer la candidature</span>
+        <span *ngIf="loading">Création en cours...</span>
+      </button>
+      <a routerLink="/applications" class="btn btn-secondary">Annuler</a>
+    </div>
+  </div>
+</div>
+

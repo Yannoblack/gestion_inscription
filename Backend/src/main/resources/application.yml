@@ -1,0 +1,307 @@
+spring:
+  application:
+    name: enrollment-backend
+  
+  profiles:
+    active: postgres
+  
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration
+  
+  datasource:
+    url: ${DB_URL:jdbc:h2:mem:testdb}
+    username: ${DB_USERNAME:sa}
+    password: ${DB_PASSWORD:}
+    driver-class-name: ${DB_DRIVER:org.h2.Driver}
+  
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: ${HIBERNATE_DIALECT:org.hibernate.dialect.H2Dialect}
+        "[format_sql]": true
+    open-in-view: false
+  
+  flyway:
+    enabled: false
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:pategouyannic@gmail.com}
+    password: ${MAIL_PASSWORD:Yannd0r#}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+  
+  cache:
+    type: simple
+    cache-names:
+      - applications
+      - users
+      - documents
+  
+  # OAuth2 Configuration
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID:your-google-client-id.apps.googleusercontent.com}
+            client-secret: ${GOOGLE_CLIENT_SECRET:your-google-client-secret}
+            scope:
+              - email
+              - profile
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+          
+          microsoft:
+            client-id: ${MICROSOFT_CLIENT_ID:your-microsoft-client-id}
+            client-secret: ${MICROSOFT_CLIENT_SECRET:your-microsoft-client-secret}
+            scope:
+              - openid
+              - profile
+              - email
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+            authorization-grant-type: authorization_code
+        
+        provider:
+          microsoft:
+            authorization-uri: https://login.microsoftonline.com/common/oauth2/v2.0/authorize
+            token-uri: https://login.microsoftonline.com/common/oauth2/v2.0/token
+            user-info-uri: https://graph.microsoft.com/oidc/userinfo
+            jwk-set-uri: https://login.microsoftonline.com/common/discovery/v2.0/keys
+            user-name-attribute: sub
+
+# SpringDoc OpenAPI Configuration
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    enabled: true
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
+    operationsSorter: method
+    tagsSorter: alpha
+    tryItOutEnabled: true
+    filter: true
+    syntaxHighlight:
+      activated: true
+  show-actuator: true
+
+# Application Configuration
+app:
+  jwt:
+    secret: ${JWT_SECRET:mySecretKeyForEnrollmentSystemShouldBe64CharactersLongForHS512Algorithm123456}
+    expiration: ${JWT_EXPIRATION:86400000} # 24 hours in milliseconds
+  
+  ocr:
+    provider: ${OCR_PROVIDER:tesseract} # tesseract or google-vision
+    tesseract:
+      data-path: ${TESSERACT_DATA_PATH:./tessdata}
+      language: ${TESSERACT_LANGUAGE:fra}
+    google-vision:
+      credentials-path: ${GOOGLE_VISION_CREDENTIALS:./credentials.json}
+      project-id: ${GOOGLE_VISION_PROJECT_ID:your-project-id}
+  
+  sms:
+    provider: ${SMS_PROVIDER:twilio}
+    twilio:
+      account-sid: ${TWILIO_ACCOUNT_SID:your-account-sid}
+      auth-token: ${TWILIO_AUTH_TOKEN:your-auth-token}
+      from-number: ${TWILIO_FROM_NUMBER:+1234567890}
+  
+  file-storage:
+    type: ${FILE_STORAGE_TYPE:local} # local or s3
+    local:
+      upload-dir: ${UPLOAD_DIR:./uploads}
+      max-file-size: ${MAX_FILE_SIZE:5242880} # 5MB
+    s3:
+      bucket-name: ${S3_BUCKET_NAME:enrollment-documents}
+      region: ${S3_REGION:us-east-1}
+      access-key: ${S3_ACCESS_KEY:your-access-key}
+      secret-key: ${S3_SECRET_KEY:your-secret-key}
+      endpoint: ${S3_ENDPOINT:} # For MinIO
+  
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:4200}
+    allowed-methods: GET,POST,PUT,DELETE,OPTIONS
+    allowed-headers: "*"
+    allow-credentials: true
+  
+  upload:
+    max-file-size: 5242880
+    allowed-types: 
+      - image/jpeg
+      - image/png
+      - image/jpg
+      - application/pdf
+    allowed-extensions:
+      - jpg
+      - jpeg
+      - png
+      - pdf
+  
+  support:
+    email: ${SUPPORT_EMAIL:pategouyannic@gmail.com}
+    phone: ${SUPPORT_PHONE:+237678453886}
+    message: "Que faire si j'ai un problème technique ? Contactez le support technique via l'adresse email fournie ou utilisez le formulaire de contact sur le site."
+
+# Logging Configuration
+logging:
+  level:
+    "[com.enrollment]": DEBUG
+    "[org.springframework.security]": DEBUG
+    "[org.hibernate.SQL]": DEBUG
+    "[org.hibernate.type.descriptor.sql.BasicBinder]": TRACE
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/enrollment-backend.log
+    max-size: 10MB
+    max-history: 30
+
+# Management/Actuator
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
+# Application Info (affiché dans /actuator/info)
+info:
+  app:
+    name: Enrollment Backend API
+    description: Système de Gestion des Inscriptions - Architecture Hexagonale
+    version: 1.0.0
+    encoding: UTF-8
+  java:
+    version: '@java.version@'
+  spring:
+    framework:
+      version: '@spring.framework.version@'
+  build:
+    timestamp: '@maven.build.timestamp@'
+
+---
+# Development Profile
+spring:
+  config:
+    activate:
+      on-profile: dev
+  
+  datasource:
+    url: jdbc:h2:mem:testdb
+    username: sa
+    password: 
+    driver-class-name: org.h2.Driver
+  
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+  
+  flyway:
+    enabled: false
+  
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+management:
+  health:
+    mail:
+      enabled: false
+
+---
+# Production Profile (PostgreSQL)
+spring:
+  config:
+    activate:
+      on-profile: prod
+  
+  datasource:
+    url: jdbc:postgresql://localhost:5432/enrollment_db
+    username: postgres
+    password: root
+    driver-class-name: org.postgresql.Driver
+  
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          ssl:
+            trust: ${MAIL_HOST}
+
+management:
+  health:
+    mail:
+      enabled: true
+
+---
+# PostgreSQL Profile (pour développement avec PostgreSQL)
+spring:
+  config:
+    activate:
+      on-profile: postgres
+  
+  datasource:
+    url: jdbc:postgresql://localhost:5432/enrollment_db
+    username: postgres
+    password: root
+    driver-class-name: org.postgresql.Driver
+  
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  
+  flyway:
+    enabled: false
+    locations: classpath:db/migration
+
+management:
+  health:
+    mail:
+      enabled: false

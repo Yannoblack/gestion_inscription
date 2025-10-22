@@ -1,0 +1,59 @@
+<div class="container">
+  <div class="page-header">
+    <h1>Mes Candidatures</h1>
+    <a routerLink="/applications/create" class="btn btn-primary">
+      Nouvelle Candidature
+    </a>
+  </div>
+
+  <div *ngIf="error" class="alert alert-error">
+    {{ error }}
+  </div>
+
+  <div *ngIf="loading" class="loading">
+    <div class="spinner"></div>
+  </div>
+
+  <div *ngIf="!loading && applications.length === 0" class="card text-center">
+    <h3>Aucune candidature</h3>
+    <p>Vous n'avez pas encore créé de candidature.</p>
+    <a routerLink="/applications/create" class="btn btn-primary">
+      Créer ma première candidature
+    </a>
+  </div>
+
+  <div *ngIf="!loading && applications.length > 0" class="applications-grid">
+    <div *ngFor="let application of applications" class="card application-card">
+      <div class="card-header">
+        <h3>Candidature #{{ application.id }}</h3>
+        <span [class]="'badge ' + getStatusClass(application.status)">
+          {{ getStatusLabel(application.status) }}
+        </span>
+      </div>
+      
+      <div class="card-body">
+        <div class="info-row">
+          <span class="label">Créée le:</span>
+          <span>{{ application.createdAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+        </div>
+        
+        <div class="info-row" *ngIf="application.submittedAt">
+          <span class="label">Soumise le:</span>
+          <span>{{ application.submittedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+        </div>
+        
+        <div class="info-row" *ngIf="application.stepCompleted">
+          <span class="label">Étape:</span>
+          <span>{{ application.stepCompleted }}/5</span>
+        </div>
+      </div>
+      
+      <div class="card-footer">
+        <a [routerLink]="['/applications', application.id]" class="btn btn-secondary">
+          Voir détails
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+

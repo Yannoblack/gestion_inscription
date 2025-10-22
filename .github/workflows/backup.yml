@@ -1,0 +1,244 @@
+name: Backup
+
+on:
+  schedule:
+    - cron: '0 2 * * *' # Daily at 2 AM
+  workflow_dispatch:
+    inputs:
+      backup_type:
+        description: 'Backup type'
+        required: true
+        default: 'full'
+        type: choice
+        options:
+          - full
+          - incremental
+          - database-only
+          - files-only
+
+env:
+  BACKUP_BUCKET: enrollment-backups
+  BACKUP_REGION: us-east-1
+
+jobs:
+  # Database Backup
+  database-backup:
+    runs-on: ubuntu-latest
+    if: ${{ github.event.inputs.backup_type == 'full' || github.event.inputs.backup_type == 'database-only' || github.event.inputs.backup_type == 'incremental' }}
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up AWS CLI
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.BACKUP_REGION }}
+
+    - name: Create database backup
+      run: |
+        # Create database backup
+        pg_dump -h ${{ secrets.DB_HOST }} -U ${{ secrets.DB_USERNAME }} -d ${{ secrets.DB_NAME }} > database_backup_$(date +%Y%m%d_%H%M%S).sql
+        
+        # Compress backup
+        gzip database_backup_*.sql
+        
+        # Upload to S3
+        aws s3 cp database_backup_*.sql.gz s3://${{ env.BACKUP_BUCKET }}/database/$(date +%Y/%m/%d)/
+        
+        # Clean up local files
+        rm database_backup_*.sql.gz
+
+    - name: Upload database backup to artifacts
+      uses: actions/upload-artifact@v3
+      with:
+        name: database-backup
+        path: database_backup_*.sql.gz
+        retention-days: 7
+
+  # Files Backup
+  files-backup:
+    runs-on: ubuntu-latest
+    if: ${{ github.event.inputs.backup_type == 'full' || github.event.inputs.backup_type == 'files-only' || github.event.inputs.backup_type == 'incremental' }}
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up AWS CLI
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.BACKUP_REGION }}
+
+    - name: Create files backup
+      run: |
+        # Create files backup
+        tar -czf files_backup_$(date +%Y%m%d_%H%M%S).tar.gz -C /path/to/files .
+        
+        # Upload to S3
+        aws s3 cp files_backup_*.tar.gz s3://${{ env.BACKUP_BUCKET }}/files/$(date +%Y/%m/%d)/
+        
+        # Clean up local files
+        rm files_backup_*.tar.gz
+
+    - name: Upload files backup to artifacts
+      uses: actions/upload-artifact@v3
+      with:
+        name: files-backup
+        path: files_backup_*.tar.gz
+        retention-days: 7
+
+  # Configuration Backup
+  config-backup:
+    runs-on: ubuntu-latest
+    if: ${{ github.event.inputs.backup_type == 'full' || github.event.inputs.backup_type == 'incremental' }}
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up AWS CLI
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.BACKUP_REGION }}
+
+    - name: Create configuration backup
+      run: |
+        # Create configuration backup
+        tar -czf config_backup_$(date +%Y%m%d_%H%M%S).tar.gz \
+          -C . \
+          --exclude='.git' \
+          --exclude='node_modules' \
+          --exclude='build' \
+          --exclude='.gradle' \
+          .
+        
+        # Upload to S3
+        aws s3 cp config_backup_*.tar.gz s3://${{ env.BACKUP_BUCKET }}/config/$(date +%Y/%m/%d)/
+        
+        # Clean up local files
+        rm config_backup_*.tar.gz
+
+    - name: Upload configuration backup to artifacts
+      uses: actions/upload-artifact@v3
+      with:
+        name: config-backup
+        path: config_backup_*.tar.gz
+        retention-days: 7
+
+  # Backup Verification
+  backup-verification:
+    runs-on: ubuntu-latest
+    needs: [database-backup, files-backup, config-backup]
+    if: always()
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up AWS CLI
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.BACKUP_REGION }}
+
+    - name: Verify database backup
+      if: ${{ needs.database-backup.result == 'success' }}
+      run: |
+        # List database backups
+        aws s3 ls s3://${{ env.BACKUP_BUCKET }}/database/$(date +%Y/%m/%d)/ --recursive
+        
+        # Verify backup integrity
+        aws s3 cp s3://${{ env.BACKUP_BUCKET }}/database/$(date +%Y/%m/%d)/database_backup_*.sql.gz ./temp_backup.sql.gz
+        gunzip -t temp_backup.sql.gz
+        rm temp_backup.sql.gz
+
+    - name: Verify files backup
+      if: ${{ needs.files-backup.result == 'success' }}
+      run: |
+        # List files backups
+        aws s3 ls s3://${{ env.BACKUP_BUCKET }}/files/$(date +%Y/%m/%d)/ --recursive
+        
+        # Verify backup integrity
+        aws s3 cp s3://${{ env.BACKUP_BUCKET }}/files/$(date +%Y/%m/%d)/files_backup_*.tar.gz ./temp_backup.tar.gz
+        tar -tzf temp_backup.tar.gz > /dev/null
+        rm temp_backup.tar.gz
+
+    - name: Verify configuration backup
+      if: ${{ needs.config-backup.result == 'success' }}
+      run: |
+        # List configuration backups
+        aws s3 ls s3://${{ env.BACKUP_BUCKET }}/config/$(date +%Y/%m/%d)/ --recursive
+        
+        # Verify backup integrity
+        aws s3 cp s3://${{ env.BACKUP_BUCKET }}/config/$(date +%Y/%m/%d)/config_backup_*.tar.gz ./temp_backup.tar.gz
+        tar -tzf temp_backup.tar.gz > /dev/null
+        rm temp_backup.tar.gz
+
+  # Backup Cleanup
+  backup-cleanup:
+    runs-on: ubuntu-latest
+    needs: [backup-verification]
+    if: always()
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up AWS CLI
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.BACKUP_REGION }}
+
+    - name: Clean up old backups
+      run: |
+        # Delete backups older than 30 days
+        aws s3 ls s3://${{ env.BACKUP_BUCKET }}/ --recursive | \
+        while read -r line; do
+          dateStr=$(echo $line | awk '{print $1" "$2}')
+          date=$(date -d "$dateStr" +%s)
+          cutoff=$(date -d "30 days ago" +%s)
+          if [ $date -lt $cutoff ]; then
+            fileName=$(echo $line | awk '{print $4}')
+            aws s3 rm s3://${{ env.BACKUP_BUCKET }}/$fileName
+          fi
+        done
+
+  # Backup Summary
+  backup-summary:
+    runs-on: ubuntu-latest
+    needs: [database-backup, files-backup, config-backup, backup-verification, backup-cleanup]
+    if: always()
+    
+    steps:
+    - name: Generate backup summary
+      run: |
+        echo "## Backup Summary" >> $GITHUB_STEP_SUMMARY
+        echo "| Backup Type | Status |" >> $GITHUB_STEP_SUMMARY
+        echo "|-------------|--------|" >> $GITHUB_STEP_SUMMARY
+        echo "| Database Backup | ${{ needs.database-backup.result }} |" >> $GITHUB_STEP_SUMMARY
+        echo "| Files Backup | ${{ needs.files-backup.result }} |" >> $GITHUB_STEP_SUMMARY
+        echo "| Configuration Backup | ${{ needs.config-backup.result }} |" >> $GITHUB_STEP_SUMMARY
+        echo "| Backup Verification | ${{ needs.backup-verification.result }} |" >> $GITHUB_STEP_SUMMARY
+        echo "| Backup Cleanup | ${{ needs.backup-cleanup.result }} |" >> $GITHUB_STEP_SUMMARY
+
+    - name: Notify on backup failure
+      if: ${{ needs.database-backup.result == 'failure' || needs.files-backup.result == 'failure' || needs.config-backup.result == 'failure' || needs.backup-verification.result == 'failure' }}
+      run: |
+        echo "Backup failed!"
+        # Add your notification logic here (Slack, Teams, email, etc.)
+
+    - name: Notify on backup success
+      if: ${{ needs.database-backup.result == 'success' && needs.files-backup.result == 'success' && needs.config-backup.result == 'success' && needs.backup-verification.result == 'success' }}
+      run: |
+        echo "Backup completed successfully!"
+        # Add your notification logic here (Slack, Teams, email, etc.)

@@ -1,0 +1,117 @@
+#################################################
+# Configuration Prometheus pour Enrollment Backend
+# Collecte des métriques via Spring Boot Actuator
+#################################################
+
+global:
+  # Intervalle de collecte par défaut
+  scrape_interval: 15s
+  
+  # Intervalle d'évaluation des règles d'alerte
+  evaluation_interval: 15s
+  
+  # Labels externes ajoutés à toutes les métriques
+  external_labels:
+    environment: 'production'
+    application: 'enrollment-backend'
+
+# Fichiers de règles d'alerte
+rule_files:
+  - "rules/alerts.yml"
+
+# Configuration des jobs de collecte
+scrape_configs:
+  
+  #############################################
+  # Job: Enrollment Backend Application
+  # Collecte les métriques Spring Boot Actuator
+  #############################################
+  - job_name: 'enrollment-backend'
+    
+    # Cibles à scraper (Docker: app:8080, Local: localhost:8080)
+    static_configs:
+      - targets: ['app:8080']
+        labels:
+          service: 'backend'
+          tier: 'application'
+    
+    # Chemin de l'endpoint Actuator Prometheus
+    metrics_path: '/actuator/prometheus'
+    
+    # Intervalle de collecte (plus fréquent pour l'application principale)
+    scrape_interval: 5s
+    scrape_timeout: 5s
+    
+    # Métriques collectées :
+    # - JVM (mémoire, GC, threads)
+    # - HTTP (requêtes, temps de réponse, codes status)
+    # - HikariCP (connexions DB)
+    # - Cache (hit/miss ratio)
+    # - Custom metrics (applications créées, etc.)
+  
+  #############################################
+  # Job: PostgreSQL Database
+  # Collecte les métriques de la base de données
+  #############################################
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['postgres:5432']
+        labels:
+          service: 'database'
+          tier: 'data'
+    scrape_interval: 30s
+    
+    # Nécessite postgres_exporter
+    # Docker: postgres_exporter:9187
+  
+  #############################################
+  # Job: Redis Cache (si utilisé)
+  # Collecte les métriques du cache Redis
+  #############################################
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis:6379']
+        labels:
+          service: 'cache'
+          tier: 'data'
+    scrape_interval: 30s
+    
+    # Nécessite redis_exporter
+  
+  #############################################
+  # Job: MinIO (Stockage S3)
+  # Collecte les métriques du stockage objet
+  #############################################
+  - job_name: 'minio'
+    static_configs:
+      - targets: ['minio:9000']
+        labels:
+          service: 'storage'
+          tier: 'data'
+    scrape_interval: 30s
+    
+    # MinIO expose des métriques Prometheus natives
+    metrics_path: '/minio/v2/metrics/cluster'
+  
+  #############################################
+  # Job: Prometheus (auto-monitoring)
+  # Collecte les métriques de Prometheus lui-même
+  #############################################
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+        labels:
+          service: 'monitoring'
+          tier: 'infrastructure'
+    scrape_interval: 30s
+
+#################################################
+# Configuration pour environnement local (dev)
+# Décommentez pour tester en local
+#################################################
+# scrape_configs:
+#   - job_name: 'enrollment-backend-local'
+#     static_configs:
+#       - targets: ['localhost:8080']
+#     metrics_path: '/actuator/prometheus'
+#     scrape_interval: 5s

@@ -1,0 +1,239 @@
+#################################################
+# Règles d'Alertes Prometheus
+# Basées sur les métriques Spring Boot Actuator
+#################################################
+
+groups:
+  
+  #############################################
+  # Groupe: Santé de l'Application
+  #############################################
+  - name: application_health
+    interval: 30s
+    rules:
+      
+      # Alerte si l'application est DOWN
+      - alert: ApplicationDown
+        expr: up{job="enrollment-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: application
+        annotations:
+          summary: "Application Enrollment Backend est DOWN"
+          description: "L'application n'a pas répondu aux health checks depuis 1 minute."
+          action: "Vérifier les logs de l'application et redémarrer si nécessaire."
+      
+      # Alerte si le health check échoue
+      - alert: HealthCheckFailed
+        expr: spring_boot_application_ready_time{job="enrollment-backend"} == 0
+        for: 2m
+        labels:
+          severity: warning
+          component: application
+        annotations:
+          summary: "Health check de l'application échoue"
+          description: "Le health check Spring Boot indique un problème."
+  
+  #############################################
+  # Groupe: Performance JVM
+  #############################################
+  - name: jvm_performance
+    interval: 30s
+    rules:
+      
+      # Alerte si la mémoire heap dépasse 85%
+      - alert: HighMemoryUsage
+        expr: (jvm_memory_used_bytes{area="heap",job="enrollment-backend"} / jvm_memory_max_bytes{area="heap",job="enrollment-backend"}) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+          component: jvm
+        annotations:
+          summary: "Utilisation mémoire élevée (> 85%)"
+          description: "La mémoire heap est utilisée à {{ $value | humanizePercentage }}. Risque de OutOfMemoryError."
+          action: "Vérifier les fuites mémoire ou augmenter la heap size (-Xmx)."
+      
+      # Alerte si la mémoire heap dépasse 95% (critique)
+      - alert: CriticalMemoryUsage
+        expr: (jvm_memory_used_bytes{area="heap",job="enrollment-backend"} / jvm_memory_max_bytes{area="heap",job="enrollment-backend"}) * 100 > 95
+        for: 2m
+        labels:
+          severity: critical
+          component: jvm
+        annotations:
+          summary: "Utilisation mémoire critique (> 95%)"
+          description: "La mémoire heap est utilisée à {{ $value | humanizePercentage }}. OutOfMemoryError imminent!"
+          action: "URGENT: Redémarrer l'application ou augmenter la heap size."
+      
+      # Alerte si le Garbage Collector est trop fréquent
+      - alert: HighGCActivity
+        expr: rate(jvm_gc_pause_seconds_count{job="enrollment-backend"}[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+          component: jvm
+        annotations:
+          summary: "Activité GC élevée"
+          description: "Le Garbage Collector est exécuté {{ $value }} fois/seconde."
+          action: "Optimiser le code pour réduire la création d'objets ou ajuster les paramètres GC."
+      
+      # Alerte si le temps de pause GC est trop long
+      - alert: LongGCPauses
+        expr: rate(jvm_gc_pause_seconds_sum{job="enrollment-backend"}[5m]) / rate(jvm_gc_pause_seconds_count{job="enrollment-backend"}[5m]) > 1
+        for: 5m
+        labels:
+          severity: warning
+          component: jvm
+        annotations:
+          summary: "Pauses GC longues (> 1s)"
+          description: "Les pauses GC durent en moyenne {{ $value | humanizeDuration }}."
+          action: "Optimiser les paramètres GC ou réduire la pression mémoire."
+  
+  #############################################
+  # Groupe: Performance HTTP
+  #############################################
+  - name: http_performance
+    interval: 30s
+    rules:
+      
+      # Alerte si le taux d'erreurs HTTP 5xx est élevé
+      - alert: HighHTTPErrorRate
+        expr: (sum(rate(http_server_requests_seconds_count{job="enrollment-backend",status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count{job="enrollment-backend"}[5m]))) * 100 > 5
+        for: 5m
+        labels:
+          severity: critical
+          component: api
+        annotations:
+          summary: "Taux d'erreurs HTTP 5xx élevé (> 5%)"
+          description: "{{ $value | humanizePercentage }} des requêtes retournent des erreurs 5xx."
+          action: "Vérifier les logs pour identifier la cause des erreurs."
+      
+      # Alerte si le temps de réponse moyen est trop élevé
+      - alert: HighResponseTime
+        expr: histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{job="enrollment-backend"}[5m])) by (le, uri)) > 2
+        for: 5m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: "Temps de réponse élevé (P95 > 2s)"
+          description: "95% des requêtes prennent plus de {{ $value }}s pour l'endpoint {{ $labels.uri }}."
+          action: "Optimiser l'endpoint concerné ou augmenter les ressources."
+      
+      # Alerte si le taux de requêtes est anormalement élevé
+      - alert: HighRequestRate
+        expr: sum(rate(http_server_requests_seconds_count{job="enrollment-backend"}[5m])) > 100
+        for: 10m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: "Taux de requêtes élevé (> 100 req/s)"
+          description: "L'application reçoit {{ $value }} requêtes/seconde."
+          action: "Vérifier s'il s'agit d'un pic légitime ou d'une attaque DDoS."
+  
+  #############################################
+  # Groupe: Base de Données
+  #############################################
+  - name: database_performance
+    interval: 30s
+    rules:
+      
+      # Alerte si le pool de connexions est saturé
+      - alert: DatabasePoolSaturated
+        expr: (hikaricp_connections_active{job="enrollment-backend"} / hikaricp_connections_max{job="enrollment-backend"}) * 100 > 90
+        for: 5m
+        labels:
+          severity: critical
+          component: database
+        annotations:
+          summary: "Pool de connexions DB saturé (> 90%)"
+          description: "{{ $value | humanizePercentage }} des connexions DB sont utilisées."
+          action: "Augmenter la taille du pool ou optimiser les requêtes SQL."
+      
+      # Alerte si le temps d'acquisition d'une connexion est trop long
+      - alert: SlowConnectionAcquisition
+        expr: hikaricp_connections_acquire_seconds{quantile="0.95",job="enrollment-backend"} > 1
+        for: 5m
+        labels:
+          severity: warning
+          component: database
+        annotations:
+          summary: "Acquisition de connexion DB lente (> 1s)"
+          description: "Il faut {{ $value }}s pour obtenir une connexion DB (P95)."
+          action: "Vérifier les connexions bloquées ou augmenter la taille du pool."
+  
+  #############################################
+  # Groupe: Cache Performance
+  #############################################
+  - name: cache_performance
+    interval: 30s
+    rules:
+      
+      # Alerte si le cache hit ratio est trop bas
+      - alert: LowCacheHitRatio
+        expr: (sum(rate(cache_gets{job="enrollment-backend",result="hit"}[5m])) / sum(rate(cache_gets{job="enrollment-backend"}[5m]))) * 100 < 50
+        for: 10m
+        labels:
+          severity: warning
+          component: cache
+        annotations:
+          summary: "Taux de succès du cache faible (< 50%)"
+          description: "Le cache n'est efficace qu'à {{ $value | humanizePercentage }}."
+          action: "Réviser la stratégie de mise en cache ou augmenter la taille du cache."
+  
+  #############################################
+  # Groupe: Système (OS)
+  #############################################
+  - name: system_resources
+    interval: 30s
+    rules:
+      
+      # Alerte si le CPU est surchargé
+      - alert: HighCPUUsage
+        expr: system_cpu_usage{job="enrollment-backend"} * 100 > 80
+        for: 5m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "Utilisation CPU élevée (> 80%)"
+          description: "Le CPU est utilisé à {{ $value | humanizePercentage }}."
+          action: "Vérifier les processus consommateurs ou augmenter les ressources."
+      
+      # Alerte si le CPU est critique
+      - alert: CriticalCPUUsage
+        expr: system_cpu_usage{job="enrollment-backend"} * 100 > 95
+        for: 2m
+        labels:
+          severity: critical
+          component: system
+        annotations:
+          summary: "Utilisation CPU critique (> 95%)"
+          description: "Le CPU est utilisé à {{ $value | humanizePercentage }}."
+          action: "URGENT: Optimiser le code ou augmenter les ressources."
+      
+      # Alerte si le nombre de threads est trop élevé
+      - alert: HighThreadCount
+        expr: jvm_threads_live{job="enrollment-backend"} > 500
+        for: 10m
+        labels:
+          severity: warning
+          component: jvm
+        annotations:
+          summary: "Nombre de threads élevé (> 500)"
+          description: "L'application utilise {{ $value }} threads."
+          action: "Vérifier les fuites de threads ou les thread pools mal configurés."
+
+#################################################
+# Notes:
+# - Les seuils peuvent être ajustés selon vos besoins
+# - Les alertes sont envoyées via Alertmanager
+# - Configurer Alertmanager pour envoyer vers:
+#   * Email
+#   * Slack
+#   * PagerDuty
+#   * Webhook
+#################################################
+

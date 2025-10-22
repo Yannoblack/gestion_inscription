@@ -1,0 +1,112 @@
+<div class="auth-container">
+  <div class="auth-card">
+    <h1>Inscription</h1>
+    <p class="subtitle">Créez votre compte</p>
+
+    <div *ngIf="error" class="alert alert-error">
+      {{ error }}
+    </div>
+
+    <div *ngIf="success" class="alert alert-success">
+      {{ success }}
+    </div>
+
+    <form (ngSubmit)="onSubmit()" #registerForm="ngForm">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="firstName">Prénom *</label>
+          <input
+            type="text"
+            id="firstName"
+            name="firstName"
+            class="form-control"
+            [(ngModel)]="registerRequest.firstName"
+            required
+            placeholder="Jean"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="lastName">Nom *</label>
+          <input
+            type="text"
+            id="lastName"
+            name="lastName"
+            class="form-control"
+            [(ngModel)]="registerRequest.lastName"
+            required
+            placeholder="Dupont"
+          />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="email">Email *</label>
+        <input
+          type="email"
+          id="email"
+          name="email"
+          class="form-control"
+          [(ngModel)]="registerRequest.email"
+          required
+          email
+          placeholder="votre.email@example.com"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="phone">Téléphone</label>
+        <input
+          type="tel"
+          id="phone"
+          name="phone"
+          class="form-control"
+          [(ngModel)]="registerRequest.phone"
+          placeholder="+33 6 12 34 56 78"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="password">Mot de passe *</label>
+        <input
+          type="password"
+          id="password"
+          name="password"
+          class="form-control"
+          [(ngModel)]="registerRequest.password"
+          required
+          minlength="8"
+          placeholder="••••••••"
+        />
+        <small>Minimum 8 caractères</small>
+      </div>
+
+      <div class="form-group">
+        <label for="confirmPassword">Confirmer le mot de passe *</label>
+        <input
+          type="password"
+          id="confirmPassword"
+          name="confirmPassword"
+          class="form-control"
+          [(ngModel)]="confirmPassword"
+          required
+          placeholder="••••••••"
+        />
+      </div>
+
+      <button 
+        type="submit" 
+        class="btn btn-primary btn-block"
+        [disabled]="loading || !registerForm.form.valid"
+      >
+        <span *ngIf="!loading">S'inscrire</span>
+        <span *ngIf="loading">Inscription en cours...</span>
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      <p>Vous avez déjà un compte ? <a routerLink="/auth/login">Se connecter</a></p>
+    </div>
+  </div>
+</div>
+

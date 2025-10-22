@@ -1,0 +1,35 @@
+# Development Dockerfile
+FROM maven:3.9.5-openjdk-17-slim
+
+# Set working directory
+WORKDIR /app
+
+# Install necessary packages
+RUN apt-get update && apt-get install -y \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy pom.xml first for better layer caching
+COPY pom.xml ./
+
+# Download dependencies
+RUN mvn dependency:go-offline -B
+
+# Copy source code
+COPY src/ src/
+
+# Create directories for logs and uploads
+RUN mkdir -p /app/logs /app/uploads /app/tessdata
+
+# Expose port
+EXPOSE 8080
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8080/actuator/health || exit 1
+
+# Set JVM options for development
+ENV JAVA_OPTS="-Xmx1024m -Xms512m -XX:+UseG1GC -XX:+UseContainerSupport -Dspring.profiles.active=dev"
+
+# Run application in development mode
+CMD ["mvn", "spring-boot:run"]
